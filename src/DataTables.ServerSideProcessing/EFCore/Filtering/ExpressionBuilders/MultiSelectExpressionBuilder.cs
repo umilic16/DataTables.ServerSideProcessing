@@ -14,25 +14,23 @@ internal static class MultiSelectExpressionBuilder
         Type targetType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
         bool isNullable = Nullable.GetUnderlyingType(propertyType) is not null;
 
-        // Convert searchValues from string[] to List<T>
-        Type listType = typeof(List<>).MakeGenericType(targetType);
-        System.Collections.IList typedList = (System.Collections.IList)Activator.CreateInstance(listType)!;
+        List<Expression> sqlParameters = [];
         foreach (string s in searchValues)
         {
             if (Shared.TryConvertStringToType(s, targetType, out object? typed))
             {
-                typedList.Add(typed);
+                sqlParameters.Add(Expression.Convert(Shared.CreateSqlParameter(typed), targetType));
             }
         }
 
-        if (typedList.Count == 0)
+        if (sqlParameters.Count == 0)
         {
             // conversion failed -> return true to skip this filter
             ConstantExpression trueConst = Expression.Constant(true);
             return Expression.Lambda<Func<T, bool>>(trueConst, parameter);
         }
 
-        ConstantExpression listConstant = Expression.Constant(typedList);
+        NewArrayExpression typedValues = Expression.NewArrayInit(targetType, sqlParameters);
 
         MethodInfo containsMethod = MethodInfoCache.GetEnumerableContains(targetType);
 
@@ -41,14 +39,14 @@ internal static class MultiSelectExpressionBuilder
             // e.Property != null && typedValues.Contains(e.Property.Value)
             Expression notNull = Expression.NotEqual(memberAccess, Expression.Constant(null, propertyType));
             MemberExpression valueAccess = Expression.Property(memberAccess, "Value");
-            Expression containsCall = Expression.Call(containsMethod, listConstant, valueAccess);
+            Expression containsCall = Expression.Call(containsMethod, typedValues, valueAccess);
             Expression body = Expression.AndAlso(notNull, containsCall);
             return Expression.Lambda<Func<T, bool>>(body, parameter);
         }
         else
         {
             // typedValues.Contains(e.Property)
-            Expression containsCall = Expression.Call(containsMethod, listConstant, memberAccess);
+            Expression containsCall = Expression.Call(containsMethod, typedValues, memberAccess);
             return Expression.Lambda<Func<T, bool>>(containsCall, parameter);
         }
     }

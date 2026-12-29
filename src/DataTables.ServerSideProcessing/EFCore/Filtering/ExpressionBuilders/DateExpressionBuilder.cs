@@ -18,35 +18,37 @@ internal static class DateExpressionBuilder
         Expression comparison;
         if (underlyingType == typeof(DateOnly))
         {
-            ConstantExpression constantValue = Expression.Constant(searchValue, propertyType);
+            Expression sqlParameter = Expression.Convert(Shared.CreateSqlParameter(searchValue), propertyType);
 
             comparison = filterType switch
             {
-                FilterOperations.Equals => Expression.Equal(memberAccess, constantValue),
-                FilterOperations.NotEqual => Expression.NotEqual(memberAccess, constantValue),
-                FilterOperations.GreaterThan => Expression.GreaterThan(memberAccess, constantValue),
-                FilterOperations.GreaterThanOrEqual => Expression.GreaterThanOrEqual(memberAccess, constantValue),
-                FilterOperations.LessThan => Expression.LessThan(memberAccess, constantValue),
-                FilterOperations.LessThanOrEqual => Expression.LessThanOrEqual(memberAccess, constantValue),
+                FilterOperations.Equals => Expression.Equal(memberAccess, sqlParameter),
+                FilterOperations.NotEqual => Expression.NotEqual(memberAccess, sqlParameter),
+                FilterOperations.GreaterThan => Expression.GreaterThan(memberAccess, sqlParameter),
+                FilterOperations.GreaterThanOrEqual => Expression.GreaterThanOrEqual(memberAccess, sqlParameter),
+                FilterOperations.LessThan => Expression.LessThan(memberAccess, sqlParameter),
+                FilterOperations.LessThanOrEqual => Expression.LessThanOrEqual(memberAccess, sqlParameter),
                 _ => throw new InvalidOperationException($"Filter operation '{filterType}' is not valid for date filtering.")
             };
         }
         else
         {
             // For DateTime or DateTimeOffset, create values with time component set to start of the day and start of the next day (exclusive end)
-            ConstantExpression dateTimeBase;
-            ConstantExpression dateTimeEnd;
+            Expression dateTimeBase;
+            Expression dateTimeEnd;
             if (underlyingType == typeof(DateTimeOffset))
             {
-                dateTimeBase = Expression.Constant(new DateTimeOffset(searchValue.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), propertyType);
-                dateTimeEnd = Expression.Constant(new DateTimeOffset(searchValue.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), propertyType);
+                dateTimeBase = Shared.CreateSqlParameter(new DateTimeOffset(searchValue.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
+                dateTimeEnd = Shared.CreateSqlParameter(new DateTimeOffset(searchValue.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
             }
             else
             {
                 // DateTime
-                dateTimeBase = Expression.Constant(searchValue.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), propertyType);
-                dateTimeEnd = Expression.Constant(searchValue.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), propertyType);
+                dateTimeBase = Shared.CreateSqlParameter(searchValue.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+                dateTimeEnd = Shared.CreateSqlParameter(searchValue.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
             }
+            dateTimeBase = Expression.Convert(dateTimeBase, propertyType);
+            dateTimeEnd = Expression.Convert(dateTimeEnd, propertyType);
 
             comparison = filterType switch
             {

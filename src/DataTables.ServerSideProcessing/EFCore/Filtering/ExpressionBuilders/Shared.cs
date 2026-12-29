@@ -17,6 +17,13 @@ internal static class Shared
         return (parameter, memberAccess, propertyType);
     }
 
+    // https://learn.microsoft.com/en-us/ef/core/performance/advanced-performance-topics?tabs=with-di%2Cexpression-api-with-parameter#dynamically-constructed-queries
+    internal static Expression CreateSqlParameter<T>(T value)
+    {
+        Expression<Func<T>> lambda = () => value;
+        return lambda.Body;
+    }
+
     internal static bool TryConvertStringToType(string searchValue, Type target, [NotNullWhen(true)] out object? result)
     {
         result = null;

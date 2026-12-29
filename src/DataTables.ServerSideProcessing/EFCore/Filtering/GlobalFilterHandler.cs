@@ -1,5 +1,6 @@
 ﻿using System.Linq.Expressions;
 using System.Reflection;
+using DataTables.ServerSideProcessing.EFCore.Filtering.ExpressionBuilders;
 using DataTables.ServerSideProcessing.EFCore.ReflectionCache;
 
 namespace DataTables.ServerSideProcessing.EFCore.Filtering;
@@ -13,6 +14,7 @@ internal static class GlobalFilterHandler
 
         Expression? combinedExpression = null;
         ParameterExpression parameter = Expression.Parameter(typeof(T), "e");
+        Expression sqlParameter = Shared.CreateSqlParameter(search);
 
         foreach (string property in properties)
         {
@@ -40,8 +42,7 @@ internal static class GlobalFilterHandler
             }
 
             MethodInfo containsMethod = typeof(string).GetMethod("Contains", [typeof(string)])!;
-            ConstantExpression searchExpression = Expression.Constant(search);
-            MethodCallExpression predicate = Expression.Call(propertyAsString, containsMethod, searchExpression);
+            MethodCallExpression predicate = Expression.Call(propertyAsString, containsMethod, sqlParameter);
 
             combinedExpression = combinedExpression == null
                 ? predicate

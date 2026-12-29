@@ -15,18 +15,22 @@ internal static class NumericExpressionBuilder
         Type underlyingType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
 
         if (!underlyingType.IsNumericType())
-            throw new InvalidOperationException($"Property '{propertyInfo.Name}' must be of type 'int' but is of type '{propertyType.Name}'.");
+            throw new InvalidOperationException($"Property '{propertyInfo.Name}' is not a numeric type.");
 
-        // Create a constant expression using the converted value BUT typed as the original property type
-        ConstantExpression constantValue = Expression.Constant(searchValue, propertyType);
+        // Without this check the conversion below would silently change the value (e.g., 1.5 to 1 for an int property)
+        if (underlyingType != typeof(S))
+            throw new ArgumentException($"Property '{propertyInfo.Name}' is of type '{underlyingType.Name}', but the filter value is of type '{typeof(S).Name}'.");
+
+        // Convert to the original property type, which can be nullable
+        Expression sqlParameter = Expression.Convert(Shared.CreateSqlParameter(searchValue), propertyType);
         Expression comparison = filterType switch
         {
-            FilterOperations.Equals => Expression.Equal(memberAccess, constantValue),
-            FilterOperations.NotEqual => Expression.NotEqual(memberAccess, constantValue),
-            FilterOperations.GreaterThan => Expression.GreaterThan(memberAccess, constantValue),
-            FilterOperations.GreaterThanOrEqual => Expression.GreaterThanOrEqual(memberAccess, constantValue),
-            FilterOperations.LessThan => Expression.LessThan(memberAccess, constantValue),
-            FilterOperations.LessThanOrEqual => Expression.LessThanOrEqual(memberAccess, constantValue),
+            FilterOperations.Equals => Expression.Equal(memberAccess, sqlParameter),
+            FilterOperations.NotEqual => Expression.NotEqual(memberAccess, sqlParameter),
+            FilterOperations.GreaterThan => Expression.GreaterThan(memberAccess, sqlParameter),
+            FilterOperations.GreaterThanOrEqual => Expression.GreaterThanOrEqual(memberAccess, sqlParameter),
+            FilterOperations.LessThan => Expression.LessThan(memberAccess, sqlParameter),
+            FilterOperations.LessThanOrEqual => Expression.LessThanOrEqual(memberAccess, sqlParameter),
             _ => throw new InvalidOperationException($"Filter operation '{filterType}' is not valid for numeric filtering.")
         };
         return Expression.Lambda<Func<T, bool>>(comparison, parameter);

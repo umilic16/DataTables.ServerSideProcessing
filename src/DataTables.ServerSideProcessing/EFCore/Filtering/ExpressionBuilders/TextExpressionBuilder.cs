@@ -15,21 +15,23 @@ internal static class TextExpressionBuilder
         Type underlyingType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
         if (underlyingType != typeof(string)) throw new InvalidOperationException($"Property '{propertyInfo.Name}' is not a string type.");
 
-        ConstantExpression constantValue = Expression.Constant(searchValue);
+        Expression sqlParameter = Shared.CreateSqlParameter(searchValue);
         Expression comparison = filterType switch
         {
-            FilterOperations.Equals => Expression.Equal(memberAccess, constantValue),
-            FilterOperations.NotEqual => Expression.NotEqual(memberAccess, constantValue),
-            FilterOperations.Contains => Expression.Call(memberAccess, MethodInfoCache.s_stringContains, constantValue),
-            FilterOperations.DoesNotContain => Expression.Not(Expression.Call(memberAccess, MethodInfoCache.s_stringContains, constantValue)),
+            FilterOperations.Equals => Expression.Equal(memberAccess, sqlParameter),
+            FilterOperations.NotEqual => Expression.NotEqual(memberAccess, sqlParameter),
+            FilterOperations.Contains => Expression.Call(memberAccess, MethodInfoCache.s_stringContains, sqlParameter),
+            // NULL doesn't contain the value either, but NOT LIKE skips NULL rows in SQL, so they are included explicitly
+            FilterOperations.DoesNotContain => Expression.OrElse(Expression.Equal(memberAccess, Expression.Constant(null, typeof(string))),
+                                                                 Expression.Not(Expression.Call(memberAccess, MethodInfoCache.s_stringContains, sqlParameter))),
             FilterOperations.StartsWith => Expression.Call(typeof(DbFunctionsExtensions),
                                                            nameof(DbFunctionsExtensions.Like), Type.EmptyTypes,
                                                            Expression.Constant(EF.Functions), memberAccess,
-                                                           Expression.Constant($"{searchValue}%")),
+                                                           Shared.CreateSqlParameter($"{searchValue}%")),
             FilterOperations.EndsWith => Expression.Call(typeof(DbFunctionsExtensions),
                                                          nameof(DbFunctionsExtensions.Like), Type.EmptyTypes,
                                                          Expression.Constant(EF.Functions), memberAccess,
-                                                         Expression.Constant($"%{searchValue}")),
+                                                         Shared.CreateSqlParameter($"%{searchValue}")),
             _ => throw new InvalidOperationException($"Filter operation '{filterType}' is not valid for text filtering."),
         };
 

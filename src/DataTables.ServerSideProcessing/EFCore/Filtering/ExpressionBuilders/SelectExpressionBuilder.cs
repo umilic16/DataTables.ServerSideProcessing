@@ -20,20 +20,20 @@ internal static class SelectExpressionBuilder
         }
 
         Expression predicate;
-        ConstantExpression constant = Expression.Constant(typed, targetType);
+        Expression sqlParameter = Expression.Convert(Shared.CreateSqlParameter(typed), targetType);
 
         if (isNullable)
         {
             // e.Property != null && e.Property.Value == typed
             BinaryExpression notNull = Expression.NotEqual(memberAccess, Expression.Constant(null, propertyType));
             MemberExpression valueAccess = Expression.Property(memberAccess, "Value"); // underlying value
-            BinaryExpression equals = Expression.Equal(valueAccess, constant);
+            BinaryExpression equals = Expression.Equal(valueAccess, sqlParameter);
             predicate = Expression.AndAlso(notNull, equals);
         }
         else
         {
             // e.Property == typed
-            predicate = Expression.Equal(memberAccess, constant);
+            predicate = Expression.Equal(memberAccess, sqlParameter);
         }
 
         return Expression.Lambda<Func<T, bool>>(predicate, parameter);
