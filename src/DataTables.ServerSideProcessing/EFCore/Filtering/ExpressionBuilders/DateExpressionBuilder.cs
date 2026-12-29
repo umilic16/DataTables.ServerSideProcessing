@@ -68,6 +68,9 @@ internal static class DateExpressionBuilder
                 FilterOperations.LessThanOrEqual => Expression.LessThan(memberAccess, dateTimeEnd),
                 _ => throw new InvalidOperationException($"Filter operation '{filterType}' is not valid for date filtering.")
             };
+
+            if (filterType == FilterOperations.NotEqual && underlyingType != propertyType)
+                comparison = Expression.OrElse(Expression.Equal(memberAccess, Expression.Constant(null, propertyType)), comparison);
         }
         return Expression.Lambda<Func<T, bool>>(comparison, parameter);
     }
